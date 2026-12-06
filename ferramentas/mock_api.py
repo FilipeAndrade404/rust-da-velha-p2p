@@ -1,7 +1,7 @@
 import json
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORTA = int(sys.argv[1]) if len(sys.argv) > 1 else 18080
 
@@ -34,4 +34,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"API simulada em http://127.0.0.1:{PORTA}/api/assistant/next-move")
-    HTTPServer(("127.0.0.1", PORTA), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", PORTA), Handler).serve_forever()
