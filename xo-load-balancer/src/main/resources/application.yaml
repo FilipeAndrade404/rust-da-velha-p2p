@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: xo-load-balancer
+
+server:
+  port: 8090
+
+# ---------------------------------------------------------------
+# Configuração do load balancer
+# Todos os valores podem ser sobrescritos por variável de ambiente
+# (ex.: LB_SERVICE_HOST, LB_STATIC_REPLICAS) no Kubernetes/Docker.
+# ---------------------------------------------------------------
+lb:
+  # Prefixo das rotas que serão repassadas às réplicas.
+  # /api/assistant/next-move  ->  http://<réplica>/api/assistant/next-move
+  route-prefix: /api
+
+  # Modo 1 (Kubernetes): nome DNS de um Service *headless*.
+  # O DNS devolve o IP de cada pod e o LB distribui entre eles.
+  service-host: ${LB_SERVICE_HOST:}
+  service-port: ${LB_SERVICE_PORT:8080}
+
+  # Modo 2 (local/Docker): lista fixa de réplicas, separadas por vírgula.
+  # Usada quando service-host está vazio.
+  static-replicas: ${LB_STATIC_REPLICAS:http://localhost:8080}
+
+  # De quanto em quanto tempo redescobrir réplicas e checar a saúde delas.
+  refresh-interval: 5s
+
+  # Endpoint de saúde das réplicas. Enquanto a API não tiver Actuator,
+  # qualquer resposta HTTP (até 404) conta como "viva"; só falha de
+  # conexão/timeout marca a réplica como fora do ar.
+  health-path: ${LB_HEALTH_PATH:/actuator/health}
+  health-timeout: 2s
+
+  # Tempo máximo de espera por uma réplica (o modelo em CPU pode ser lento).
+  request-timeout: ${LB_REQUEST_TIMEOUT:60s}
+
+  # Quantas outras réplicas tentar se uma falhar.
+  max-retries: 2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    br.edu.ifg.xoloadbalancer: INFO

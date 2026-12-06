@@ -1,0 +1,69 @@
+# Service HEADLESS da XO Assistant API.
+# Sem clusterIP, o DNS "xoassistant-api-headless" devolve o IP de CADA pod,
+# e quem escolhe a réplica é o nosso load balancer (não o kube-proxy).
+apiVersion: v1
+kind: Service
+metadata:
+  name: xoassistant-api-headless
+spec:
+  clusterIP: None
+  selector:
+    app: xoassistant-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xo-load-balancer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: xo-load-balancer
+  template:
+    metadata:
+      labels:
+        app: xo-load-balancer
+    spec:
+      containers:
+        - name: xo-load-balancer
+          image: xo-load-balancer:v1
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8090
+          env:
+            - name: LB_SERVICE_HOST
+              value: "xoassistant-api-headless"
+            - name: LB_SERVICE_PORT
+              value: "8080"
+            # O modelo roda em CPU; respostas podem demorar.
+            - name: LB_REQUEST_TIMEOUT
+              value: "90s"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8090
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8090
+            initialDelaySeconds: 20
+            periodSeconds: 10
+---
+# Porta de entrada do cliente Rust.
+apiVersion: v1
+kind: Service
+metadata:
+  name: xo-load-balancer-service
+spec:
+  type: NodePort
+  selector:
+    app: xo-load-balancer
+  ports:
+    - port: 8090
+      targetPort: 8090
+      nodePort: 30090
